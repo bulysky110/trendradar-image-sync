@@ -1,0 +1,30 @@
+name: export-trendradar
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pull image
+        run: |
+          docker pull wantcat/trendradar:6.13.0
+          docker image inspect wantcat/trendradar:6.13.0 --format '{{.Id}} {{.RepoDigests}}'
+      - name: Save and compress
+        run: |
+          mkdir -p out
+          docker save wantcat/trendradar:6.13.0 | gzip -1 > out/trendradar-6.13.0.tar.gz
+          ls -lh out
+          sha256sum out/trendradar-6.13.0.tar.gz > out/trendradar-6.13.0.tar.gz.sha256
+          cat out/trendradar-6.13.0.tar.gz.sha256
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view v6.13.0 >/dev/null 2>&1; then
+            gh release create v6.13.0 --title "TrendRadar 6.13.0 image tar" --notes "docker save wantcat/trendradar:6.13.0"
+          fi
+          gh release upload v6.13.0 out/trendradar-6.13.0.tar.gz out/trendradar-6.13.0.tar.gz.sha256 --clobber
